@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Manrope, Sora } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { DevBanner } from '@/components/dev-banner';
+import { Pwa } from '@/components/pwa';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { siteUrl } from '@/lib/seo';
@@ -11,29 +13,34 @@ import './globals.css';
 
 export const dynamic = 'force-dynamic';
 
-// Every page's <title> is `<its metadata.title> · <site name>`; canonical URLs and social images resolve on siteUrl().
 export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(await siteUrl()),
     title: { default: site.name, template: `%s · ${site.name}` },
     description: site.description,
-    // the logo, else the name's initials on the brand colour (src/app/site-icon.svg): every site has an icon
-    icons: { icon: site.logo || '/site-icon.svg' },
+    icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: 'HeatWave', statusBarStyle: 'default' },
   };
 }
 
-// Fonts (design.md §1): `const heading = <Face>({ subsets: ['latin'], variable: '--font-heading' })` from
-// `next/font/google` (and `--font-body`), then both `.variable` classes in the <html> className below.
-const fonts = '';
+export const viewport: Viewport = { themeColor: '#ea580c' };
+
+const body = Manrope({ subsets: ['latin'], variable: '--font-body' });
+const heading = Sora({ subsets: ['latin'], variable: '--font-heading' });
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html className={fonts} lang="en">
-      <body className="flex min-h-dvh flex-col bg-white font-sans text-zinc-900 antialiased">
-        <SiteHeader />
-        <div className="flex-1">{children}</div>
-        <SiteFooter />
+    <html className={`${body.variable} ${heading.variable}`} lang="es">
+      <body className="min-h-dvh bg-sand font-sans text-zinc-900 antialiased">
+        <div className="lg:flex">
+          <SiteHeader />
+          <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+            <div className="flex-1">{children}</div>
+            <SiteFooter />
+          </div>
+        </div>
         <DevBanner />
+        <Pwa />
       </body>
     </html>
   );
