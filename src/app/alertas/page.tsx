@@ -76,30 +76,34 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
           </Card>
 
           <Card action={<Legend />} title="Hora a hora">
-            <div className="grid gap-8">
+            <div className="grid gap-3">
               {[...byDay.entries()].map(([date, hours]) => (
-                <section key={date}>
-                  <h3 className="font-display text-sm font-semibold capitalize">{fmtDay(date)}</h3>
-                  <div className="-mx-4 mt-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
-                    <div className="flex gap-1.5">
-                      {hours.map((h) => (
-                        <div
-                          className={`w-16 shrink-0 rounded-xl border bg-white p-2 text-center text-xs ${h.work ? 'border-slate-800 border-2' : 'border-orange-100'}`}
-                          key={h.time}
-                          title={RISK[h.level].label}
-                        >
-                          <p className="font-semibold">{hh(h.hour)}</p>
-                          <p className={`mt-1.5 rounded-md py-1 font-display text-sm font-semibold tabular-nums ${LEVEL[h.level].cell}`}>
-                            {Math.round(h.temp)}°
-                          </p>
-                          <p className="mt-1.5 text-zinc-600">ST <span className="font-semibold text-zinc-900">{Math.round(h.apparent)}°</span></p>
-                          <p className="text-zinc-600">{Math.round(h.humidity)} %</p>
-                          <p className="text-zinc-600">UV {fmtN(h.uv)}</p>
-                        </div>
-                      ))}
-                    </div>
+                <details className="group rounded-2xl border border-orange-100 bg-orange-50/40" key={date} open={date === [...byDay.keys()][0]}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                    <span className="font-display text-sm font-semibold capitalize">{fmtDay(date)}</span>
+                    <span className="flex items-center gap-3 text-xs text-zinc-600">
+                      <span>máx. ST <span className="font-semibold text-zinc-900">{Math.round(Math.max(...hours.map((h) => h.apparent)))}°</span></span>
+                      <span className="text-brand transition-transform group-open:rotate-180">▾</span>
+                    </span>
+                  </summary>
+                  <div className="grid grid-cols-3 gap-1.5 px-4 pb-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+                    {hours.map((h) => (
+                      <div
+                        className={`rounded-xl border bg-white p-2 text-center text-xs ${h.work ? 'border-slate-800 border-2' : 'border-orange-100'}`}
+                        key={h.time}
+                        title={RISK[h.level].label}
+                      >
+                        <p className="font-semibold">{hh(h.hour)}</p>
+                        <p className={`mt-1.5 rounded-md py-1 font-display text-sm font-semibold tabular-nums ${LEVEL[h.level].cell}`}>
+                          {Math.round(h.temp)}°
+                        </p>
+                        <p className="mt-1.5 text-zinc-600">ST <span className="font-semibold text-zinc-900">{Math.round(h.apparent)}°</span></p>
+                        <p className="text-zinc-600">{Math.round(h.humidity)} %</p>
+                        <p className="text-zinc-600">UV {fmtN(h.uv)}</p>
+                      </div>
+                    ))}
                   </div>
-                </section>
+                </details>
               ))}
             </div>
             <p className="mt-4 text-xs text-zinc-600">ST = sensación térmica. Las horas con borde oscuro están dentro del horario laboral.</p>
