@@ -3,6 +3,8 @@ import Link from 'next/link';
 
 import { fmtDay, fmtN, hh, Icon, LEVEL, LEVELS, LevelBadge, Legend, periodRange, SiteSwitcher, WeatherDown, worstOf } from '@/components/heat-ui';
 import { LocationButton } from '@/components/location-button';
+import { AutoLocate } from '@/components/auto-locate';
+import { SosButton } from '@/components/sos-button';
 import { AppPage, Card } from '@/components/ui';
 import { loadSites } from '@/lib/data';
 import { crewExposure, getWeather, RISK, weatherLabel } from '@/lib/heat';
