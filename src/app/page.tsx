@@ -180,4 +180,100 @@ export default async function Home({
                   </li>
                 ))}
               </ul>
-            
+            )}
+          </Card>
+
+          <div className={`grid gap-6 ${siteCrews.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+            <Card title="Niveles de riesgo">
+              <ul className="grid gap-2">
+                {LEVELS.map((l) => (
+                  <li className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-inset ${LEVEL[l].soft}`} key={l}>
+                    <span className={`size-8 shrink-0 rounded-lg ${LEVEL[l].cell}`} />
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold">{LEVEL[l].short}</p>
+                      <p className="opacity-90">
+                        {l === 'bajo'
+                          ? `Por debajo de ${fmtT(site.thresholdCaution)} de sensación térmica`
+                          : `Desde ${fmtT(thresholds[l]!)} de sensación térmica`}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+
+            {siteCrews.length > 0 && (
+              <Card
+                action={
+                  <Link className="text-sm font-semibold text-brand hover:underline" href="/trabajadores">
+                    Ver equipos
+                  </Link>
+                }
+                title="Equipos expuestos hoy"
+              >
+                {exposed.length === 0 ? (
+                  <p className="text-sm text-zinc-700">
+                    Ninguna de las {siteCrews.length} cuadrillas de este centro tiene horas de riesgo en su turno de hoy.
+                  </p>
+                ) : (
+                  <>
+                    <p className="font-display text-3xl font-semibold tabular-nums">
+                      {exposedWorkers} <span className="text-base font-medium text-zinc-600">trabajadores expuestos</span>
+                    </p>
+                    <ul className="mt-4 divide-y divide-orange-50">
+                      {exposed.map(({ c, e }) => (
+                        <li className="flex items-center justify-between gap-3 py-2.5 text-sm" key={c.id}>
+                          <span className="min-w-0 break-words">
+                            <span className="font-medium">{c.name}</span>
+                            <span className="block text-xs text-zinc-600">
+                              {c.workers} trab. · {e.risky.length} h de riesgo
+                            </span>
+                          </span>
+                          <LevelBadge level={e.worst} />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Card>
+            )}
+          </div>
+
+          <Card
+            action={
+              !isCustomOrDefault ? (
+                <Link className="text-sm font-semibold text-brand hover:underline" href={`/alertas?sitio=${site.id}`}>
+                  Hora a hora
+                </Link>
+              ) : undefined
+            }
+            title="Próximos 7 días"
+          >
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+              {w.days.map((d) => (
+                <div className="rounded-xl bg-orange-50/60 p-2 text-center" key={d.date}>
+                  <p className="text-xs font-semibold capitalize text-zinc-700">{fmtDay(d.date, { weekday: 'short', day: 'numeric' })}</p>
+                  <p className="mt-1 font-display text-lg font-semibold tabular-nums">{Math.round(d.max)}°</p>
+                  <p className="text-xs tabular-nums text-zinc-600">{Math.round(d.min)}°</p>
+                  <span className={`mx-auto mt-2 block h-1.5 w-8 rounded-full ${LEVEL[d.level].dot}`} title={RISK[d.level].label} />
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Link
+            className="flex items-center justify-between gap-4 rounded-2xl bg-slate-800 px-5 py-4 text-sm font-medium text-white transition-colors hover:bg-slate-700"
+            href={isCustomOrDefault ? '/ubicaciones' : `/configuracion?sitio=${site.id}`}
+          >
+            <span>
+              {isCustomOrDefault
+                ? '¿Gestionas una empresa o centro de trabajo? Añade tu ubicación para personalizar horarios y alertas'
+                : 'Ve a Configuración para personalizar los datos de tu centro de trabajo'}
+            </span>
+            <span className="text-accent">→</span>
+          </Link>
+        </>
+      )}
+    </AppPage>
+  );
+}
