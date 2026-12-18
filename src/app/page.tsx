@@ -123,11 +123,13 @@ export default async function Home({
   return (
     <AppPage
       action={
-        <div className="flex flex-wrap items-center gap-2">
-          <LocationButton />
-          {sites.length > 0 && selected && <SiteSwitcher path="/" selected={selected} sites={sites} />}
-        </div>
-      }
+  <div className="flex flex-wrap items-center gap-2">
+    <AutoLocate />
+    <LocationButton />
+    <SosButton lat={site.latitude} lon={site.longitude} placeName={site.name} />
+    {sites.length > 0 && selected && <SiteSwitcher path="/" selected={selected} sites={sites} />}
+  </div>
+}
       description={`${site.name} · ${site.place}`}
       title="Panel de calor"
     >
