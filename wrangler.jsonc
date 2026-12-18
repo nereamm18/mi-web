@@ -4,8 +4,8 @@
 // ai or hyperdrive (publish check FORBIDDEN_BINDING; no Durable Object class in a user Worker, A6.33).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "totalum-app",
-  "main": "worker.ts",
+  "name": "miweb",
+  "main": ".open-next/worker.js",
   "compatibility_date": "2026-08-15",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // no esbuild `__name` wrapper: a function a page stringifies into an inline <script> would call it in the browser
