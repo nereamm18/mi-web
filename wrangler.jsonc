@@ -11,13 +11,5 @@
   // no esbuild `__name` wrapper: a function a page stringifies into an inline <script> would call it in the browser
   "keep_names": false,
   "assets": { "binding": "ASSETS", "directory": ".open-next/assets" },
-  "vars": { "TOTALUM_ENV": "live" },
-  "d1_databases": [
-    {
-      "binding": "TOTALUM_DB",
-      "database_name": "local",
-      "database_id": "local",
-      "migrations_dir": "drizzle",
-    },
-  ],
+  "vars": { "TOTALUM_ENV": "live" }
 }
