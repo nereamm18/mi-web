@@ -363,6 +363,48 @@ export function SettingsPanel() {
           </div>
         </div>
       </Card>
+            <section className="hidden rounded-xl border border-black p-6 text-black print:block">
+        <div className="border-b border-black pb-3">
+          <h1 className="text-xl font-bold">HeatWave — Resumen de Configuración PRL</h1>
+          <p className="mt-1 text-xs">
+            Fecha de emisión: {new Date().toLocaleDateString('es-ES')}
+          </p>
+        </div>
+
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Ciudad / Ubicación</dt>
+            <dd className="font-semibold">{prefs.city}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Perfil de sensibilidad</dt>
+            <dd className="font-semibold">
+              {SENSITIVITY_INFO[prefs.sensitivity].label} ({SENSITIVITY_INFO[prefs.sensitivity].thresholds})
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Franja horaria</dt>
+            <dd className="font-semibold">
+              {prefs.limitSchedule ? `${prefs.scheduleStart} – ${prefs.scheduleEnd}` : 'Todo el día (24 h)'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Unidad</dt>
+            <dd className="font-semibold">°{prefs.unit}</dd>
+          </div>
+        </dl>
+
+        <div className="mt-10 grid grid-cols-2 gap-8 pt-6 text-sm">
+          <div className="border-t border-black pt-2">
+            <p className="font-semibold">Responsable PRL / Empresa</p>
+            <p className="text-xs text-zinc-600">Nombre y firma</p>
+          </div>
+          <div className="border-t border-black pt-2">
+            <p className="font-semibold">Fecha</p>
+            <p className="text-xs text-zinc-600">_____ / _____ / 20_____</p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
