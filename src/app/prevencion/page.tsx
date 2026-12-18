@@ -1,4 +1,5 @@
 import { Icon, LEVEL, LEVELS } from '@/components/heat-ui';
+import { ProfilePrevention } from '@/components/profile-prevention';
 import { AppPage, Card } from '@/components/ui';
 import { RISK } from '@/lib/heat';
 
@@ -95,6 +96,7 @@ const firstAid = [
 export default function Prevencion() {
   return (
     <AppPage description="Guía para prevenir y actuar ante el golpe de calor en trabajos al aire libre." title="Prevención del golpe de calor">
+      <ProfilePrevention />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid min-w-0 gap-6 lg:col-span-2">
           <section className="rounded-3xl bg-gradient-to-br from-orange-600 to-red-700 p-6 text-white sm:p-8">
