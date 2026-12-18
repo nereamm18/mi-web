@@ -1,39 +1,78 @@
 import Link from 'next/link';
 
-import { fmtDay, fmtN, fmtT, hh, Icon, LEVEL, LEVELS, LevelBadge, Legend, NoSite, periodRange, SiteSwitcher, WeatherDown, worstOf } from '@/components/heat-ui';
+import { fmtDay, fmtN, fmtT, hh, Icon, LEVEL, LEVELS, LevelBadge, Legend, periodRange, SiteSwitcher, WeatherDown, worstOf } from '@/components/heat-ui';
+import { LocationButton } from '@/components/location-button';
 import { AppPage, Card } from '@/components/ui';
 import { loadSites } from '@/lib/data';
 import { crewExposure, getWeather, RISK, weatherLabel } from '@/lib/heat';
 
 export const metadata = { title: 'Panel' };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ sitio?: string }> }) {
-  const { sitio } = await searchParams;
+const DEFAULT_MADRID = {
+  id: 'default-madrid',
+  name: 'Madrid',
+  place: 'España',
+  latitude: 40.4168,
+  longitude: -3.7038,
+  thresholdCaution: 27,
+  thresholdDanger: 32,
+  thresholdExtreme: 40,
+  workStart: '00:00',
+  workEnd: '23:59',
+  isPrimary: true,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ sitio?: string; lat?: string; lon?: string; nombre?: string }>;
+}) {
+  const { sitio, lat, lon, nombre } = await searchParams;
   const { sites, crews, selected } = await loadSites(sitio);
-  if (!selected)
-    return (
-      <AppPage title="Panel de calor">
-        <NoSite />
-      </AppPage>
-    );
-  const weather = await getWeather([selected]);
+
+  const parsedLat = lat ? Number(lat) : NaN;
+  const parsedLon = lon ? Number(lon) : NaN;
+  const hasCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLon);
+
+  const isCustomOrDefault = hasCoords || !selected;
+
+  const site = hasCoords
+    ? {
+        ...DEFAULT_MADRID,
+        id: 'geo-current',
+        name: nombre?.trim() || 'Tu ubicación',
+        place: `${parsedLat.toFixed(2)}, ${parsedLon.toFixed(2)}`,
+        latitude: parsedLat,
+        longitude: parsedLon,
+      }
+    : (selected ?? DEFAULT_MADRID);
+
+  const weather = await getWeather([site]);
   const w = weather?.[0];
-  const site = selected;
   const today = w?.today ?? [];
   const todayDate = today[0]?.date;
-  const workHours = today.filter((h) => h.work);
-  const riskyWork = workHours.filter((h) => h.level !== 'bajo');
+  const isFullDay = site.workStart === '00:00' && site.workEnd === '23:59';
+  const activeHours = isFullDay ? today : today.filter((h) => h.work);
+  const riskyHours = activeHours.filter((h) => h.level !== 'bajo');
   const todayPeriods = (w?.periods ?? []).filter((p) => p.date === todayDate);
-  const siteCrews = crews.filter((c) => c.alertConfigurationId === site.id);
+
+  const siteCrews = isCustomOrDefault ? [] : crews.filter((c) => c.alertConfigurationId === site.id);
   const exposed = w ? siteCrews.map((c) => ({ c, e: crewExposure(c, w) })).filter((x) => x.e.risky.length) : [];
   const exposedWorkers = exposed.reduce((n, x) => n + x.c.workers, 0);
   const lvl = w?.now.level ?? 'bajo';
-  const workWorst = worstOf(workHours.map((h) => h.level));
+  const workWorst = worstOf(activeHours.map((h) => h.level));
   const thresholds = { bajo: null, moderado: site.thresholdCaution, alto: site.thresholdDanger, extremo: site.thresholdExtreme } as const;
 
   return (
     <AppPage
-      action={<SiteSwitcher path="/" selected={site} sites={sites} />}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <LocationButton />
+          {sites.length > 0 && selected && <SiteSwitcher path="/" selected={selected} sites={sites} />}
+        </div>
+      }
       description={`${site.name} · ${site.place}`}
       title="Panel de calor"
     >
@@ -95,23 +134,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           </div>
 
           <Card
-            action={<span className="text-sm text-zinc-600">Horario {site.workStart}–{site.workEnd}</span>}
+            action={
+              <span className="text-sm text-zinc-600">
+                {isFullDay ? 'Todo el día (24 h)' : `Horario ${site.workStart}–${site.workEnd}`}
+              </span>
+            }
             title="Alertas de hoy"
           >
-            {riskyWork.length === 0 ? (
+            {riskyHours.length === 0 ? (
               <p className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
                 <Icon className="size-5 shrink-0" d="M5 12l4 4 10-10" />
-                Hoy no hay franjas de riesgo en tu horario laboral.
+                {isFullDay
+                  ? 'Hoy no hay franjas de riesgo por calor.'
+                  : 'Hoy no hay franjas de riesgo en tu horario laboral.'}
               </p>
             ) : (
               <p className={`rounded-xl px-4 py-3 text-sm font-semibold ring-1 ring-inset ${LEVEL[workWorst].soft}`}>
-                {riskyWork.length} {riskyWork.length === 1 ? 'hora' : 'horas'} de riesgo en tu horario laboral · máximo: {RISK[workWorst].label.toLowerCase()}
+                {riskyHours.length} {riskyHours.length === 1 ? 'hora' : 'horas'} de riesgo{' '}
+                {isFullDay ? 'hoy' : 'en tu horario laboral'} · máximo: {RISK[workWorst].label.toLowerCase()}
               </p>
             )}
             <div className="mt-5 grid grid-cols-8 gap-1 sm:grid-cols-12 lg:grid-cols-24">
               {today.map((h) => (
                 <div
-                  className={`flex flex-col items-center rounded-lg py-1.5 text-[11px] leading-4 ${LEVEL[h.level].cell} ${h.work ? 'ring-2 ring-slate-800 ring-offset-1' : 'opacity-60'}`}
+                  className={`flex flex-col items-center rounded-lg py-1.5 text-[11px] leading-4 ${LEVEL[h.level].cell} ${isFullDay || h.work ? 'ring-1 ring-slate-800/30' : 'opacity-60'}`}
                   key={h.time}
                   title={`${hh(h.hour)} · ${fmtT(h.temp)} · sensación ${fmtT(h.apparent)} · ${RISK[h.level].label}`}
                 >
@@ -134,100 +180,4 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                   </li>
                 ))}
               </ul>
-            )}
-          </Card>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Niveles de riesgo">
-              <ul className="grid gap-2">
-                {LEVELS.map((l) => (
-                  <li className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-inset ${LEVEL[l].soft}`} key={l}>
-                    <span className={`size-8 shrink-0 rounded-lg ${LEVEL[l].cell}`} />
-                    <div className="min-w-0 text-sm">
-                      <p className="font-semibold">{LEVEL[l].short}</p>
-                      <p className="opacity-90">
-                        {l === 'bajo'
-                          ? `Por debajo de ${fmtT(site.thresholdCaution)} de sensación térmica`
-                          : `Desde ${fmtT(thresholds[l]!)} de sensación térmica`}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-
-            <Card
-              action={
-                <Link className="text-sm font-semibold text-brand hover:underline" href="/trabajadores">
-                  Ver equipos
-                </Link>
-              }
-              title="Equipos expuestos hoy"
-            >
-              {siteCrews.length === 0 ? (
-                <p className="text-sm text-zinc-600">
-                  No hay cuadrillas registradas en este centro.{' '}
-                  <Link className="font-semibold text-brand underline" href="/trabajadores">
-                    Registra la primera
-                  </Link>
-                  .
-                </p>
-              ) : exposed.length === 0 ? (
-                <p className="text-sm text-zinc-700">
-                  Ninguna de las {siteCrews.length} cuadrillas de este centro tiene horas de riesgo en su turno de hoy.
-                </p>
-              ) : (
-                <>
-                  <p className="font-display text-3xl font-semibold tabular-nums">
-                    {exposedWorkers} <span className="text-base font-medium text-zinc-600">trabajadores expuestos</span>
-                  </p>
-                  <ul className="mt-4 divide-y divide-orange-50">
-                    {exposed.map(({ c, e }) => (
-                      <li className="flex items-center justify-between gap-3 py-2.5 text-sm" key={c.id}>
-                        <span className="min-w-0 break-words">
-                          <span className="font-medium">{c.name}</span>
-                          <span className="block text-xs text-zinc-600">
-                            {c.workers} trab. · {e.risky.length} h de riesgo
-                          </span>
-                        </span>
-                        <LevelBadge level={e.worst} />
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </Card>
-          </div>
-
-          <Card
-            action={
-              <Link className="text-sm font-semibold text-brand hover:underline" href={`/alertas?sitio=${site.id}`}>
-                Hora a hora
-              </Link>
-            }
-            title="Próximos 7 días"
-          >
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-              {w.days.map((d) => (
-                <div className="rounded-xl bg-orange-50/60 p-2 text-center" key={d.date}>
-                  <p className="text-xs font-semibold capitalize text-zinc-700">{fmtDay(d.date, { weekday: 'short', day: 'numeric' })}</p>
-                  <p className="mt-1 font-display text-lg font-semibold tabular-nums">{Math.round(d.max)}°</p>
-                  <p className="text-xs tabular-nums text-zinc-600">{Math.round(d.min)}°</p>
-                  <span className={`mx-auto mt-2 block h-1.5 w-8 rounded-full ${LEVEL[d.level].dot}`} title={RISK[d.level].label} />
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Link
-            className="flex items-center justify-between gap-4 rounded-2xl bg-slate-800 px-5 py-4 text-sm font-medium text-white transition-colors hover:bg-slate-700"
-            href={`/configuracion?sitio=${site.id}`}
-          >
-            <span>Ve a Configuración para personalizar los datos de tu centro de trabajo</span>
-            <span className="text-accent">→</span>
-          </Link>
-        </>
-      )}
-    </AppPage>
-  );
-}
+            
