@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { Card } from '@/components/ui';
@@ -8,7 +9,7 @@ type Sensitivity = 'estandar' | 'vulnerable' | 'intenso';
 type MinLevel = 'moderado' | 'alto' | 'extremo';
 type Unit = 'C' | 'F';
 
-type Prefs = {
+export type Prefs = {
   city: string;
   autoLocate: boolean;
   sensitivity: Sensitivity;
@@ -66,16 +67,40 @@ const SHIFT_TEMPLATES = [
   { id: 'verano', label: 'Verano reducido (07:00–13:30)', start: '07:00', end: '13:30' },
 ];
 
+function writeCookie(prefs: Prefs) {
+  const encoded = encodeURIComponent(JSON.stringify(prefs));
+  document.cookie = `${STORAGE_KEY}=${encoded}; path=/; max-age=31536000; SameSite=Lax`;
+}
+
+function readCookie(): Partial<Prefs> | null {
+  try {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${STORAGE_KEY}=([^;]*)`));
+    return match ? JSON.parse(decodeURIComponent(match[1])) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function SettingsPanel() {
+  const router = useRouter();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     try {
+      const fromCookie = readCookie();
+      if (fromCookie) {
+        setPrefs({ ...DEFAULT_PREFS, ...fromCookie });
+        return;
+      }
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(raw) });
+      if (raw) {
+        const parsed = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+        setPrefs(parsed);
+        writeCookie(parsed);
+      }
     } catch {
-      // Ignorar si localStorage no está disponible
+      // Ignorar si no está disponible
     }
   }, []);
 
@@ -87,7 +112,9 @@ export function SettingsPanel() {
   function savePrefs() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      writeCookie(prefs);
       setSaved(true);
+      router.refresh();
       setTimeout(() => setSaved(false), 2500);
     } catch {
       setSaved(false);
@@ -118,7 +145,6 @@ export function SettingsPanel() {
 
   return (
     <div className="grid gap-6">
-      {/* 1. Preferencias personales */}
       <Card title="1. Preferencias personales">
         <div className="grid gap-5 text-sm">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -208,7 +234,6 @@ export function SettingsPanel() {
         </div>
       </Card>
 
-      {/* 2. Alertas y notificaciones */}
       <Card title="2. Alertas y notificaciones">
         <div className="grid gap-5 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -289,7 +314,6 @@ export function SettingsPanel() {
         </div>
       </Card>
 
-      {/* 3. Plantillas de jornada y exportación PRL */}
       <Card title="3. Modo empresa / PRL — Plantillas e informes">
         <div className="grid gap-4 text-sm">
           <div>
