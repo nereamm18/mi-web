@@ -1,6 +1,7 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 
-import { fmtDay, fmtN, fmtT, hh, Icon, LEVEL, LEVELS, LevelBadge, Legend, periodRange, SiteSwitcher, WeatherDown, worstOf } from '@/components/heat-ui';
+import { fmtDay, fmtN, hh, Icon, LEVEL, LEVELS, LevelBadge, Legend, periodRange, SiteSwitcher, WeatherDown, worstOf } from '@/components/heat-ui';
 import { LocationButton } from '@/components/location-button';
 import { AppPage, Card } from '@/components/ui';
 import { loadSites } from '@/lib/data';
@@ -8,21 +9,40 @@ import { crewExposure, getWeather, RISK, weatherLabel } from '@/lib/heat';
 
 export const metadata = { title: 'Panel' };
 
-const DEFAULT_MADRID = {
-  id: 'default-madrid',
-  name: 'Madrid',
-  place: 'España',
-  latitude: 40.4168,
-  longitude: -3.7038,
-  thresholdCaution: 27,
-  thresholdDanger: 32,
-  thresholdExtreme: 40,
-  workStart: '00:00',
-  workEnd: '23:59',
-  isPrimary: true,
-  createdAt: new Date(0),
-  updatedAt: new Date(0),
+const CITIES: Record<string, { lat: number; lon: number }> = {
+  Madrid: { lat: 40.4168, lon: -3.7038 },
+  Granada: { lat: 37.1773, lon: -3.5986 },
+  Sevilla: { lat: 37.3891, lon: -5.9845 },
+  Barcelona: { lat: 41.3874, lon: 2.1686 },
+  Valencia: { lat: 39.4699, lon: -0.3763 },
+  Málaga: { lat: 36.7213, lon: -4.4214 },
+  Bilbao: { lat: 43.263, lon: -2.935 },
 };
+
+const SENSITIVITY_THRESHOLDS = {
+  estandar: { thresholdCaution: 27, thresholdDanger: 32, thresholdExtreme: 40 },
+  vulnerable: { thresholdCaution: 25, thresholdDanger: 30, thresholdExtreme: 37 },
+  intenso: { thresholdCaution: 24, thresholdDanger: 29, thresholdExtreme: 35 },
+} as const;
+
+type UserPrefs = {
+  city?: string;
+  sensitivity?: keyof typeof SENSITIVITY_THRESHOLDS;
+  unit?: 'C' | 'F';
+  bigApparent?: boolean;
+  limitSchedule?: boolean;
+  scheduleStart?: string;
+  scheduleEnd?: string;
+};
+
+function convertTemp(c: number, unit: 'C' | 'F') {
+  return unit === 'F' ? (c * 9) / 5 + 32 : c;
+}
+
+function fmtTemp(c: number, unit: 'C' | 'F') {
+  const val = Math.round(convertTemp(c, unit) * 10) / 10;
+  return `${fmtN(val)} °${unit}`;
+}
 
 export default async function Home({
   searchParams,
@@ -30,6 +50,36 @@ export default async function Home({
   searchParams: Promise<{ sitio?: string; lat?: string; lon?: string; nombre?: string }>;
 }) {
   const { sitio, lat, lon, nombre } = await searchParams;
+  const cookieStore = await cookies();
+
+  let prefs: UserPrefs = {};
+  try {
+    const raw = cookieStore.get('heatwave_prefs_v1')?.value;
+    if (raw) prefs = JSON.parse(decodeURIComponent(raw));
+  } catch {
+    prefs = {};
+  }
+
+  const unit: 'C' | 'F' = prefs.unit === 'F' ? 'F' : 'C';
+  const bigApparent = prefs.bigApparent === true;
+  const cityName = prefs.city && CITIES[prefs.city] ? prefs.city : 'Madrid';
+  const cityCoords = CITIES[cityName];
+  const sensThresholds = SENSITIVITY_THRESHOLDS[prefs.sensitivity ?? 'estandar'] ?? SENSITIVITY_THRESHOLDS.estandar;
+
+  const defaultSite = {
+    id: 'default-city',
+    name: cityName,
+    place: 'España',
+    latitude: cityCoords.lat,
+    longitude: cityCoords.lon,
+    ...sensThresholds,
+    workStart: prefs.limitSchedule && prefs.scheduleStart ? prefs.scheduleStart : '00:00',
+    workEnd: prefs.limitSchedule && prefs.scheduleEnd ? prefs.scheduleEnd : '23:59',
+    isPrimary: true,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  };
+
   const { sites, crews, selected } = await loadSites(sitio);
 
   const parsedLat = lat ? Number(lat) : NaN;
@@ -40,14 +90,14 @@ export default async function Home({
 
   const site = hasCoords
     ? {
-        ...DEFAULT_MADRID,
+        ...defaultSite,
         id: 'geo-current',
         name: nombre?.trim() || 'Tu ubicación',
         place: `${parsedLat.toFixed(2)}, ${parsedLon.toFixed(2)}`,
         latitude: parsedLat,
         longitude: parsedLon,
       }
-    : (selected ?? DEFAULT_MADRID);
+    : (selected ?? defaultSite);
 
   const weather = await getWeather([site]);
   const w = weather?.[0];
@@ -65,6 +115,9 @@ export default async function Home({
   const workWorst = worstOf(activeHours.map((h) => h.level));
   const thresholds = { bajo: null, moderado: site.thresholdCaution, alto: site.thresholdDanger, extremo: site.thresholdExtreme } as const;
 
+  const heroMainVal = w ? Math.round(convertTemp(bigApparent ? w.now.apparent : w.now.temp, unit) * 10) / 10 : 0;
+  const heroSubVal = w ? (bigApparent ? w.now.temp : w.now.apparent) : 0;
+
   return (
     <AppPage
       action={
@@ -81,7 +134,6 @@ export default async function Home({
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-5">
-            {/* Current conditions: the big card, coloured by the current level */}
             <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${LEVEL[lvl].hero} p-6 text-white shadow-xl shadow-orange-900/10 sm:p-8 lg:col-span-3`}>
               <div aria-hidden className="absolute -right-16 -top-16 size-64 rounded-full bg-white/10" />
               <div aria-hidden className="absolute -right-4 -top-4 size-32 rounded-full bg-white/10" />
@@ -91,11 +143,11 @@ export default async function Home({
                   <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur">{RISK[lvl].label}</span>
                 </div>
                 <p className="mt-4 font-display text-7xl font-semibold tracking-tight tabular-nums sm:text-8xl">
-                  {fmtN(Math.round(w.now.temp * 10) / 10)}
-                  <span className="align-top text-3xl sm:text-4xl"> °C</span>
+                  {fmtN(heroMainVal)}
+                  <span className="align-top text-3xl sm:text-4xl"> °{unit}</span>
                 </p>
                 <p className="mt-1 text-lg text-white/90">
-                  {weatherLabel(w.now.code)} · sensación térmica <strong>{fmtT(w.now.apparent)}</strong>
+                  {weatherLabel(w.now.code)} · {bigApparent ? 'temperatura real' : 'sensación térmica'} <strong>{fmtTemp(heroSubVal, unit)}</strong>
                 </p>
                 <dl className="mt-6 grid grid-cols-3 gap-3 border-t border-white/20 pt-5 text-sm">
                   <div>
@@ -146,12 +198,12 @@ export default async function Home({
                 <Icon className="size-5 shrink-0" d="M5 12l4 4 10-10" />
                 {isFullDay
                   ? 'Hoy no hay franjas de riesgo por calor.'
-                  : 'Hoy no hay franjas de riesgo en tu horario laboral.'}
+                  : 'Hoy no hay franjas de riesgo en tu horario configurado.'}
               </p>
             ) : (
               <p className={`rounded-xl px-4 py-3 text-sm font-semibold ring-1 ring-inset ${LEVEL[workWorst].soft}`}>
                 {riskyHours.length} {riskyHours.length === 1 ? 'hora' : 'horas'} de riesgo{' '}
-                {isFullDay ? 'hoy' : 'en tu horario laboral'} · máximo: {RISK[workWorst].label.toLowerCase()}
+                {isFullDay ? 'hoy' : 'en tu horario configurado'} · máximo: {RISK[workWorst].label.toLowerCase()}
               </p>
             )}
             <div className="mt-5 grid grid-cols-8 gap-1 sm:grid-cols-12 lg:grid-cols-24">
@@ -159,10 +211,10 @@ export default async function Home({
                 <div
                   className={`flex flex-col items-center rounded-lg py-1.5 text-[11px] leading-4 ${LEVEL[h.level].cell} ${isFullDay || h.work ? 'ring-1 ring-slate-800/30' : 'opacity-60'}`}
                   key={h.time}
-                  title={`${hh(h.hour)} · ${fmtT(h.temp)} · sensación ${fmtT(h.apparent)} · ${RISK[h.level].label}`}
+                  title={`${hh(h.hour)} · ${fmtTemp(h.temp, unit)} · sensación ${fmtTemp(h.apparent, unit)} · ${RISK[h.level].label}`}
                 >
                   <span className="font-semibold">{String(h.hour).padStart(2, '0')}</span>
-                  <span className="tabular-nums">{Math.round(h.apparent)}°</span>
+                  <span className="tabular-nums">{Math.round(convertTemp(h.apparent, unit))}°</span>
                 </div>
               ))}
             </div>
@@ -174,7 +226,7 @@ export default async function Home({
                 {todayPeriods.map((p) => (
                   <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm" key={p.start}>
                     <span className="font-medium">
-                      {periodRange(p.start, p.end)} · pico {fmtT(p.peak)}
+                      {periodRange(p.start, p.end)} · pico {fmtTemp(p.peak, unit)}
                     </span>
                     <LevelBadge level={p.level} long />
                   </li>
@@ -193,8 +245,8 @@ export default async function Home({
                       <p className="font-semibold">{LEVEL[l].short}</p>
                       <p className="opacity-90">
                         {l === 'bajo'
-                          ? `Por debajo de ${fmtT(site.thresholdCaution)} de sensación térmica`
-                          : `Desde ${fmtT(thresholds[l]!)} de sensación térmica`}
+                          ? `Por debajo de ${fmtTemp(site.thresholdCaution, unit)} de sensación térmica`
+                          : `Desde ${fmtTemp(thresholds[l]!, unit)} de sensación térmica`}
                       </p>
                     </div>
                   </li>
@@ -253,8 +305,8 @@ export default async function Home({
               {w.days.map((d) => (
                 <div className="rounded-xl bg-orange-50/60 p-2 text-center" key={d.date}>
                   <p className="text-xs font-semibold capitalize text-zinc-700">{fmtDay(d.date, { weekday: 'short', day: 'numeric' })}</p>
-                  <p className="mt-1 font-display text-lg font-semibold tabular-nums">{Math.round(d.max)}°</p>
-                  <p className="text-xs tabular-nums text-zinc-600">{Math.round(d.min)}°</p>
+                  <p className="mt-1 font-display text-lg font-semibold tabular-nums">{Math.round(convertTemp(d.max, unit))}°</p>
+                  <p className="text-xs tabular-nums text-zinc-600">{Math.round(convertTemp(d.min, unit))}°</p>
                   <span className={`mx-auto mt-2 block h-1.5 w-8 rounded-full ${LEVEL[d.level].dot}`} title={RISK[d.level].label} />
                 </div>
               ))}
