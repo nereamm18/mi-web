@@ -291,4 +291,123 @@ export function SettingsPanel() {
                     <input
                       className="rounded-lg border border-orange-200 px-2.5 py-1.5 text-sm"
                       onChange={(e) => update('scheduleEnd', e.target.value)}
-                      type="
+                      type="time"
+                      value={prefs.scheduleEnd}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-orange-100 pt-4">
+              <span className="font-medium text-zinc-800">Recordatorio de hidratación (riesgo alto/extremo)</span>
+              <select
+                className="rounded-lg border border-orange-200 bg-white px-2.5 py-1.5 text-sm text-zinc-800"
+                onChange={(e) => update('hydrationMinutes', e.target.value)}
+                value={prefs.hydrationMinutes}
+              >
+                <option value="0">Desactivado</option>
+                <option value="20">Cada 20 minutos</option>
+                <option value="30">Cada 30 minutos</option>
+                <option value="45">Cada 45 minutos</option>
+              </select>
+            </div>
+          </div>
+        </Card>
+
+        <Card title="3. Modo empresa / PRL — Plantillas e informes">
+          <div className="grid gap-4 text-sm">
+            <div>
+              <p className="font-medium text-zinc-800">Plantillas rápidas de jornada laboral</p>
+              <p className="mt-0.5 text-xs text-zinc-600">
+                Pulsa una plantilla para aplicar su franja horaria automáticamente arriba.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {SHIFT_TEMPLATES.map((t) => (
+                  <button
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      prefs.template === t.id
+                        ? 'border-brand bg-brand text-white'
+                        : 'border-orange-200 bg-white text-zinc-800 hover:bg-orange-50'
+                    }`}
+                    key={t.id}
+                    onClick={() => applyTemplate(t)}
+                    type="button"
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-orange-100 pt-4">
+              <div>
+                <p className="font-medium text-zinc-800">Guardar preferencias</p>
+                <p className="text-xs text-zinc-600">Se guardan en este dispositivo sin necesidad de cuenta.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50"
+                  onClick={handlePrintReport}
+                  type="button"
+                >
+                  Descargar resumen PRL (PDF)
+                </button>
+                <button
+                  className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  onClick={savePrefs}
+                  type="button"
+                >
+                  {saved ? '¡Guardado!' : 'Guardar preferencias'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <section className="hidden rounded-xl border border-black p-6 text-black print:block">
+        <div className="border-b border-black pb-3">
+          <h1 className="text-xl font-bold">HeatWave — Resumen de Configuración PRL</h1>
+          <p className="mt-1 text-xs">
+            Fecha de emisión: {new Date().toLocaleDateString('es-ES')}
+          </p>
+        </div>
+
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Ciudad / Ubicación</dt>
+            <dd className="font-semibold">{prefs.city}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Perfil de sensibilidad</dt>
+            <dd className="font-semibold">
+              {SENSITIVITY_INFO[prefs.sensitivity].label} ({SENSITIVITY_INFO[prefs.sensitivity].thresholds})
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Franja horaria</dt>
+            <dd className="font-semibold">
+              {prefs.limitSchedule ? `${prefs.scheduleStart} – ${prefs.scheduleEnd}` : 'Todo el día (24 h)'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase text-zinc-600">Unidad</dt>
+            <dd className="font-semibold">°{prefs.unit}</dd>
+          </div>
+        </dl>
+
+        <div className="mt-10 grid grid-cols-2 gap-8 pt-6 text-sm">
+          <div className="border-t border-black pt-2">
+            <p className="font-semibold">Responsable PRL / Empresa</p>
+            <p className="text-xs text-zinc-600">Nombre y firma</p>
+          </div>
+          <div className="border-t border-black pt-2">
+            <p className="font-semibold">Fecha</p>
+            <p className="text-xs text-zinc-600">_____ / _____ / 20_____</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
