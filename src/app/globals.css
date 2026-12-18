@@ -12,3 +12,24 @@
   --font-sans: var(--font-body, ui-sans-serif), system-ui, sans-serif;
   --font-display: var(--font-heading, var(--font-body, ui-sans-serif)), system-ui, sans-serif;
 }
+
+/* Informe imprimible PRL (PDF) */
+@media print {
+  header,
+  nav,
+  aside,
+  button,
+  a[href^="tel:"],
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  @page {
+    margin: 1.5cm;
+  }
+}
