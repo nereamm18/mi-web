@@ -41,6 +41,36 @@ export function SidebarNav({ className = '' }: { className?: string }) {
           </Link>
         );
       })}
+
+      <div className="mt-4 grid gap-1 border-t border-slate-700/70 pt-4">
+        <Link
+          aria-current={path === '/login' ? 'page' : undefined}
+          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand/60 ${
+            path === '/login' ? 'bg-brand text-white shadow-lg shadow-orange-900/30' : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+          }`}
+          href="/login"
+          onClick={close}
+        >
+          <svg aria-hidden className="size-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
+          </svg>
+          Iniciar sesión
+        </Link>
+
+        <Link
+          aria-current={path === '/register' ? 'page' : undefined}
+          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand/60 ${
+            path === '/register' ? 'bg-brand text-white shadow-lg shadow-orange-900/30' : 'bg-orange-500/90 text-white hover:bg-orange-500'
+          }`}
+          href="/register"
+          onClick={close}
+        >
+          <svg aria-hidden className="size-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M8.5 11a4 4 0 100-8 4 4 0 000 8zM20 8v6M23 11h-6" />
+          </svg>
+          Registrarse
+        </Link>
+      </div>
     </nav>
   );
 }
