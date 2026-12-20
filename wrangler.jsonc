@@ -15,4 +15,5 @@
   "TOTALUM_ENV": "live",
   "TURSO_DATABASE_URL": "libsql://heatwave-db-nereamm18.aws-eu-central-1.turso.io"
 }
+}
 
