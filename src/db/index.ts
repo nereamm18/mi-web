@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/libsql/web';
 import * as schema from './schema';
 
 const client = createClient({
-  url: process.env.TURSO_DATABASE_URL || 'file:local.db',
+  url: process.env.TURSO_DATABASE_URL || 'libsql://placeholder.turso.io',
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
