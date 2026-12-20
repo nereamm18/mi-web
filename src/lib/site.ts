@@ -9,7 +9,7 @@ export const site = {
    * /account (404 while `false`), and the header shows Sign in / Get started (or Sign out). Set it when the app needs
    * sign-in.
    */
-  accounts: false,
+  accounts: true,
   /** Sign-up confirms the e-mail with an 8-digit code before the first sign-in. Only when the owner asks for it. */
   verifyEmail: false,
   /** Staff/members-only app (nothing public): signed-out pages show only the brand; `npm run check` refuses data there. */
@@ -18,7 +18,7 @@ export const site = {
    * Totalum's bot check on sign-up and sign-in (live site only; invisible to normal visitors). Set `false` only when
    * the owner asks; the lockout and rate limits stay on either way.
    */
-  captcha: true,
+  captcha: false,
   /**
    * Paid built-in calls (AI, web, browser, screenshots) one visitor may cause per minute, counted by Totalum per visitor
    * IP on the preview and the live site; over it the call is refused `429 RATE_LIMIT_EXCEEDED`. Raise it only when the
