@@ -42,8 +42,8 @@ export async function saveSite(_prev: FormState, f: FormData): Promise<FormState
   if (!HHMM.test(v.workStart) || !HHMM.test(v.workEnd) || v.workStart >= v.workEnd)
     return { error: 'Revisa el horario: la hora de inicio debe ser anterior a la de fin.' };
   if (id) {
-    const r = await db.update(alertConfigurations).set({ ...v, updatedAt: new Date() }).where(eq(alertConfigurations.id, id));
-    if (!r.meta.changes) return { error: 'Ese centro de trabajo ya no existe.' };
+    const r = await db.update(alertConfigurations).set({ ...v, updatedAt: new Date() }).where(eq(alertConfigurations.id, id)).returning({ id: alertConfigurations.id });
+    if (!r.length) return { error: 'Ese centro de trabajo ya no existe.' };
     console.log('site updated', id);
   } else {
     const newId = crypto.randomUUID();

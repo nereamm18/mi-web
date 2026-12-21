@@ -1,7 +1,9 @@
 // `npm run check-worker-safe [--json]` (A7.14, plan 06 §5.4): refuses app code that runs under `npm run dev` (Node) but
 // would fail on Cloudflare Workers, where the preview and the published site run. `npm run build:preview` runs it
 // first. Scans src/ except tests; scripts/, drizzle/ and the mobile folders are Node or not Worker code. Platform-owned.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -10,7 +12,7 @@ import { scan } from './worker-safe-rules.mjs';
 const MAX = 50;
 const TEST = /(^|\/)(__tests__|__mocks__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
-export function checkWorkerSafe(root = '.', node = process.versions.node) {
+export function checkWorkerSafe(root = '.', node = process.versions.node, agentCheck = false) {
   const files = readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true })
     .filter((d) => d.isFile() && /\.[cm]?[jt]sx?$/.test(d.name))
     .map((d) => relative(root, join(d.parentPath, d.name)))
@@ -36,6 +38,7 @@ export function checkWorkerSafe(root = '.', node = process.versions.node) {
     ...cachedReadUserData(root, files),
     ...staffOnlyPublicData(root),
     ...ownerCantSeeSubmissions(root, files),
+    ...hookAfterReturn(root, files, agentCheck),
     ...otherNode(root, node),
   ];
 }
@@ -228,6 +231,100 @@ function ownerCantSeeSubmissions(root, files) {
     );
 }
 
+// agefix (prod appify 2026-12-03, React error #310 on its builder page): a hook the agent added under an early
+// `if (…) return …` runs on some renders only, and the page crashes the day that condition changes ("Rendered more
+// hooks than during the previous render"); neither `next build` nor `tsc` sees it. Only that one shape of React's
+// rules of hooks: in a component or a custom hook, a `useX(…)` call in a statement of the function's own body that
+// follows a statement of that body which returns under an `if`. Read with the project's own `typescript` (none
+// installed: no finding). The agent's `npm run check` refuses it in a file this run created or changed; in any other
+// file, and in any other build, it is a warning, so a project that already holds one keeps building and a prompt about
+// something else never fails on it (a scan of production, 2026-12-05: 9 projects held one).
+const HOOK_CALL = /\buse[A-Z]\w*\s*(?:<[^()]*>)?\(/;
+// The files this run changed: the work tree against the last commit, untracked files included (AM commits at each
+// run's end). Not a git repository, or no commit yet: undefined, and every file counts as changed.
+function changedInRun(root) {
+  const git = (...args) => spawnSync('git', [...args, '-z', '--', 'src'], { cwd: root, encoding: 'utf8' });
+  const lists = [
+    git('diff', '--name-only', '--relative', 'HEAD'),
+    git('ls-files', '--others', '--exclude-standard'),
+  ];
+  return lists.every((r) => r.status === 0) ? new Set(lists.flatMap((r) => r.stdout.split('\0'))) : undefined;
+}
+function hookAfterReturn(root, files, agentCheck) {
+  let ts;
+  try {
+    ts = createRequire(import.meta.url)('typescript');
+  } catch {
+    return [];
+  }
+  const isFn = (n) => ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n);
+  // the function's own name, or the name it is assigned to (through `memo(…)` / `forwardRef(…)`)
+  const nameOf = (fn) => {
+    if (fn.name) return fn.name.text;
+    let p = fn.parent;
+    while (ts.isCallExpression(p) || ts.isParenthesizedExpression(p)) p = p.parent;
+    return ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) ? p.name.text : '';
+  };
+  const hookName = (call) => {
+    const c = call.expression;
+    const id = ts.isIdentifier(c) ? c : ts.isPropertyAccessExpression(c) ? c.name : undefined;
+    return id && /^use[A-Z]/.test(id.text) ? id.text : undefined;
+  };
+  // the first node `pick` accepts below `node`, never inside a nested function
+  const find = (node, pick) => {
+    let hit;
+    const visit = (n) => {
+      if (hit || isFn(n)) return;
+      if (pick(n)) hit = n;
+      else ts.forEachChild(n, visit);
+    };
+    ts.forEachChild(node, visit);
+    return hit;
+  };
+  let changed; // read once, at the first finding
+  return files
+    .filter((f) => /\.[jt]sx?$/.test(f))
+    .flatMap((file) => {
+      const text = readFileSync(join(root, file), 'utf8');
+      if (!HOOK_CALL.test(text) || !/\breturn\b/.test(text)) return [];
+      const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      const found = [];
+      const visit = (n) => {
+        if (isFn(n) && n.body && ts.isBlock(n.body) && /^(?:[A-Z]|use[A-Z])/.test(nameOf(n))) {
+          let returned;
+          for (const st of n.body.statements) {
+            const hook = returned && find(st, (x) => ts.isCallExpression(x) && hookName(x) !== undefined);
+            if (hook) {
+              const at = src.getLineAndCharacterOfPosition(hook.getStart(src));
+              const ret = src.getLineAndCharacterOfPosition(returned.getStart(src)).line + 1;
+              const refused = agentCheck && (changed ??= changedInRun(root) ?? new Set(files)).has(file);
+              found.push({
+                file,
+                line: at.line + 1,
+                col: at.character + 1,
+                rule: 'hook-after-early-return',
+                code: 'HOOK_AFTER_EARLY_RETURN',
+                ...(refused ? {} : { warning: true }),
+                found: `${hookName(hook)}(…) in ${nameOf(n)}, after the return on line ${String(ret)}`,
+                reason:
+                  'React hooks must run in the same order on every render. This one is skipped whenever the earlier `if (…) return` is taken, and the page crashes when that condition changes ("Rendered more hooks than during the previous render").' +
+                  (agentCheck && !refused
+                    ? ' You did not change this file in this run, so the check passes; fix it if you are working in this file or next to it.'
+                    : ''),
+                replacement: `every hook call of ${nameOf(n)} above its first \`return\`: move this hook up, and keep the condition inside the hook or in the JSX below it`,
+              });
+              break;
+            }
+            if (!returned && ts.isIfStatement(st)) returned = find(st, (x) => ts.isReturnStatement(x));
+          }
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(src);
+      return found;
+    });
+}
+
 // B2-PJ4: `npm install x --engine-strict=false` put a package that refuses Node 22 (`engines`) in the lock: the preview
 // built, then every Android build died in `npm ci` (the template's `engine-strict=true`). The project runs on Node 22
 // everywhere (Sprite, preview build, Codemagic), so a locked package whose `engines.node` excludes this Node is refused.
@@ -356,7 +453,7 @@ function authLinks(root, files) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const findings = checkWorkerSafe();
+  const findings = checkWorkerSafe('.', process.versions.node, process.argv.includes('--agent-check'));
   if (process.argv.includes('--json')) {
     console.log(
       JSON.stringify({

@@ -91,7 +91,8 @@ if (mode !== '--bundle') {
   // records check reads the file as it now is
   const applied = run(bin('tsx'), ['scripts/migrate.ts', '--check-applied']);
   const before = await Promise.all([
-    run('node', ['scripts/check-worker-safe.mjs']),
+    // agefix: the agent's check refuses a hook after an early return; any other build only warns about it
+    run('node', ['scripts/check-worker-safe.mjs', ...(mode === '--check' ? ['--agent-check'] : [])]),
     applied,
     run('node', ['scripts/check-deps.mjs']), // B2-PJ4: a tree `npm ci` refuses fails every later build
     applied.then(() => run('node', ['scripts/check-legacy-data.mjs'])), // fixA: no real users' records in the files

@@ -1,7 +1,7 @@
 # Built-in integrations — `totalum-sdk`
 
 This project already has e-mail, AI (text, images, video, speech, vision, embeddings), file storage, real-time,
-scheduled jobs, web scraping and crawling, a cloud browser, PDF, document scanning, payments and the users' own
+scheduled jobs, web scraping and crawling, SEO and AI-search research, a cloud browser, PDF, document scanning, payments and the users' own
 connected accounts (Google, Microsoft, Slack, …), paid for by the project. Use them through `totalum-sdk` (AI in the app: the AI SDK through `@/agents/model`, `ai.md`) — never add
 another SDK, API or key for any of them.
 
@@ -27,6 +27,7 @@ another SDK, API or key for any of them.
 | Files: upload, list, download, private files | `files.md` | `@aws-sdk/*`, `cloudinary`, `uploadthing`, `multer` |
 | Document scan / OCR (images, multi-page PDFs) | `scan.md` | `tesseract.js`, `pdf-parse`, `pdfjs-dist` |
 | Vector search: chat with documents, semantic search, image search | `vectors.md` | `@pinecone-database/*`, `chromadb`, `pgvector`, `langchain` |
+| SEO and AI-search research: keywords, Google results, AI answers (GEO), competitors, page analysis; IndexNow | `seo.md` | other SEO APIs and their SDKs, scraping Google |
 | Web scraping, crawling, search, screenshots | `web.md` | `@mendable/firecrawl-js`, `cheerio` scrapers, `puppeteer` |
 | Cloud browser (click, type, log in, download) | `browser.md` | `puppeteer`, `playwright`, `@browserbasehq/sdk` |
 | PDF from HTML or a URL | `pdf.md` | `pdfkit`, `jspdf`, `puppeteer` |

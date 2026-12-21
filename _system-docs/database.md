@@ -4,9 +4,9 @@ The database is Cloudflare D1 (SQLite), **multi-region** (`worker.ts`, `totalum-
 the visitor, any other request writes to the one primary, and the browser that just wrote reads the primary for 10
 seconds, so users see their own changes.
 
-## 1. Index foreign keys and the columns you filter writes on
+## 1. Index what every query filters, joins and sorts on
 
-Without an index on a foreign key's child side, deleting one parent row scans every child table.
+D1 bills every row a query reads: a query no index serves reads, and bills, the whole table on every request.
 
 ```ts
 export const posts = sqliteTable(
@@ -16,19 +16,24 @@ export const posts = sqliteTable(
     userId: text().notNull().references(() => users.id, { onDelete: 'cascade' }),
     createdAt: text().notNull(),
   },
-  (t) => [index('posts_user_id').on(t.userId), index('posts_created_at').on(t.createdAt)],
+  (t) => [
+    index('posts_user_id_created_at').on(t.userId, t.createdAt), // my posts, newest first (+ the foreign key)
+    index('posts_created_at').on(t.createdAt), // the feed, newest first (§3)
+  ],
 );
 ```
 
-- Every `references()` column gets an index whose **first** column it is.
-- Every column in the `WHERE` of an `UPDATE` or `DELETE` gets one too.
-- `npm run db:migrate` warns `<table>.<column> is a foreign key without an index`: fix it.
-- So does every column a list, a poll, a join or an `ORDER BY` reads by. Without one the read takes the whole table,
-  and inside a per-row subquery or join it takes it once per row (1,500 rows × 35 rows shown = 52,000 rows per page).
-  An `OR` across two columns uses indexes only when each side has one; else two `EXISTS` or two queries.
+- An index on every `references()` column, as its **first** column (else deleting a parent scans every child table),
+  and on every column a `WHERE`, join or `ORDER BY` uses, in reads and in `UPDATE`/`DELETE`. In a per-row subquery or
+  join a missing one reads the whole table per row (1,500 rows × 35 shown = 52,000 rows per page). An `OR` across two
+  columns needs one on each side; else two `EXISTS` or two queries.
+- One index per query shape: **equality columns first, the range or `ORDER BY` column last** (`WHERE user_id = ? AND
+  status = ? ORDER BY created_at` → `(user_id, status, created_at)`); it also serves its leading columns alone. Index
+  only what queries use: each index slows every write.
 - A change poll (auto-refresh): every ≥ 60 s, only while `document.visibilityState === 'visible'`, reading one indexed
   `updated_at` (`max()` of an indexed column reads one row) or one version row; never `max()` over many tables.
-- `npm run dev` logs `slow query: …` for a read whose plan takes a whole table per row or per call: fix it.
+- `npm run db:migrate` warns `<table>.<column> is a foreign key without an index`; `npm run dev` logs `slow query:
+  reads all of <table> …: add an index on (…)` (a whole table read once, per row or per call): add it in a migration.
 
 ## 2. No writes in GET handlers or pages
 

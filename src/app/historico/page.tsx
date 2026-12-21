@@ -4,7 +4,7 @@ import { fmtDay, fmtN, Icon, LEVEL, LevelBadge, SiteSwitcher, WeatherDown } from
 import { LocationButton } from '@/components/location-button';
 import { AppPage, Card } from '@/components/ui';
 import { loadSites } from '@/lib/data';
-import { RISK, weatherLabel, type Level } from '@/lib/heat';
+import { RISK, weatherLabel, type RiskLevel as Level } from '@/lib/heat';
 
 export const metadata = { title: 'Histórico' };
 
@@ -70,7 +70,7 @@ async function fetchPastDays(
       `&past_days=7&forecast_days=1&timezone=auto`;
     const res = await fetch(url, { next: { revalidate: 1800 } });
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = (await res.json()) as any;
     const d = data?.daily;
     if (!d?.time?.length) return null;
 
