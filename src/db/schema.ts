@@ -24,7 +24,10 @@ export const alertConfigurations = sqliteTable(
     createdAt: integer({ mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
     updatedAt: integer({ mode: 'timestamp_ms' }).notNull().$defaultFn(() => new Date()),
   },
-  (t) => [index('alert_configurations_created_at_idx').on(t.createdAt)],
+  (t) => [
+    index('alert_configurations_created_at_idx').on(t.createdAt),
+    index('alert_configurations_primary_idx').on(t.isPrimary, t.createdAt),
+  ],
 );
 
 /** A crew (equipo / cuadrilla) working at one site in one shift. */

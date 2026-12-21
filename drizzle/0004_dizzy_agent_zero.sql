@@ -1,0 +1,1 @@
+CREATE INDEX `alert_configurations_primary_idx` ON `alert_configurations` (`is_primary`,`created_at`);
